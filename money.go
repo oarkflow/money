@@ -27,6 +27,42 @@ type Currency struct {
 	Name     string
 }
 
+// String returns the currency code
+func (c Currency) String() string {
+	return c.Code
+}
+
+// Equals checks if two currencies are the same
+func (c Currency) Equals(other Currency) bool {
+	return c.Code == other.Code
+}
+
+// New creates a Money instance with the specified amount in major units (e.g., dollars)
+func (c Currency) New(amount int64) Money {
+	return New(amount, c)
+}
+
+// NewFromMinor creates a Money instance with the specified amount in minor units (e.g., cents)
+func (c Currency) NewFromMinor(amount int64) Money {
+	return NewFromMinor(amount, c)
+}
+
+// NewFromFloat creates a Money instance from a floating-point value
+// Optional rounding mode defaults to HALF_UP if not provided
+func (c Currency) NewFromFloat(amount float64, round ...RoundingMode) Money {
+	return NewFromFloat(amount, c, round...)
+}
+
+// Zero returns a zero Money value for this currency
+func (c Currency) Zero() Money {
+	return NewFromMinor(0, c)
+}
+
+// IsValid checks if the currency has been properly initialized
+func (c Currency) IsValid() bool {
+	return c.Code != ""
+}
+
 var (
 	ErrCurrencyMismatch = errors.New("currency mismatch")
 	ErrDivisionByZero   = errors.New("division by zero")
@@ -375,10 +411,16 @@ func New(amount int64, currency Currency) Money {
 }
 
 // NewFromFloat creates Money from a float64 (use sparingly, prefer integer methods)
-func NewFromFloat(amount float64, currency Currency) Money {
+// Optional rounding mode defaults to HALF_UP if not provided
+func NewFromFloat(amount float64, currency Currency, round ...RoundingMode) Money {
+	roundMode := HALF_UP // default
+	if len(round) > 0 {
+		roundMode = round[0]
+	}
 	multiplier := float64(pow10(currency.Decimals))
+	result := amount * multiplier
 	return Money{
-		amount:   int64(amount*multiplier + 0.5), // Round to nearest
+		amount:   roundFloat(result, roundMode),
 		currency: currency,
 	}
 }

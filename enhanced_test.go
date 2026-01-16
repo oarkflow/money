@@ -51,7 +51,7 @@ func TestEnhancedMoney(t *testing.T) {
 	}
 
 	// Test formatting
-	formatted := m1.Format("en_US")
+	formatted := m1.Format(WithLocale(LocaleEnUS))
 	// Diagnostic: always log bytes to debug intermittent mismatch
 	// Use explicit country-prefixed parsing for round-trip verification (avoid ambiguous "$")
 	parsedBack, err := ParseMoney(usd.Code[:2] + usd.Symbol + strings.TrimPrefix(formatted, usd.Symbol))
@@ -233,7 +233,7 @@ func BenchmarkEnhancedOperations(b *testing.B) {
 	b.Run("Format", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			_ = m1.Format("en_US")
+			_ = m1.Format(WithLocale(LocaleEnUS))
 		}
 	})
 

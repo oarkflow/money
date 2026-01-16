@@ -5,6 +5,93 @@ import (
 	"sync"
 )
 
+// Pre-defined type-safe currency constants for all major currencies
+var (
+	// Americas
+	USD Currency // United States Dollar
+	CAD Currency // Canadian Dollar
+	MXN Currency // Mexican Peso
+	BRL Currency // Brazilian Real
+	ARS Currency // Argentine Peso
+	CLP Currency // Chilean Peso
+	COP Currency // Colombian Peso
+	PEN Currency // Peruvian Sol
+	VES Currency // Venezuelan Bolívar
+
+	// Europe
+	EUR Currency // Euro
+	GBP Currency // British Pound
+	CHF Currency // Swiss Franc
+	SEK Currency // Swedish Krona
+	NOK Currency // Norwegian Krone
+	DKK Currency // Danish Krone
+	PLN Currency // Polish Złoty
+	CZK Currency // Czech Koruna
+	HUF Currency // Hungarian Forint
+	RON Currency // Romanian Leu
+	BGN Currency // Bulgarian Lev
+	HRK Currency // Croatian Kuna
+	RUB Currency // Russian Ruble
+	UAH Currency // Ukrainian Hryvnia
+	TRY Currency // Turkish Lira
+	ISK Currency // Icelandic Króna
+
+	// Asia Pacific
+	JPY Currency // Japanese Yen
+	CNY Currency // Chinese Yuan
+	KRW Currency // South Korean Won
+	INR Currency // Indian Rupee
+	IDR Currency // Indonesian Rupiah
+	MYR Currency // Malaysian Ringgit
+	SGD Currency // Singapore Dollar
+	THB Currency // Thai Baht
+	PHP Currency // Philippine Peso
+	VND Currency // Vietnamese Dong
+	TWD Currency // Taiwan Dollar
+	HKD Currency // Hong Kong Dollar
+	PKR Currency // Pakistani Rupee
+	BDT Currency // Bangladeshi Taka
+	LKR Currency // Sri Lankan Rupee
+	NPR Currency // Nepali Rupee
+	MMK Currency // Myanmar Kyat
+	KHR Currency // Cambodian Riel
+	LAK Currency // Lao Kip
+	AUD Currency // Australian Dollar
+	NZD Currency // New Zealand Dollar
+
+	// Middle East
+	SAR Currency // Saudi Riyal
+	AED Currency // UAE Dirham
+	ILS Currency // Israeli Shekel
+	QAR Currency // Qatari Riyal
+	KWD Currency // Kuwaiti Dinar
+	BHD Currency // Bahraini Dinar
+	OMR Currency // Omani Rial
+	JOD Currency // Jordanian Dinar
+	LBP Currency // Lebanese Pound
+	EGP Currency // Egyptian Pound
+	IQD Currency // Iraqi Dinar
+	IRR Currency // Iranian Rial
+
+	// Africa
+	ZAR Currency // South African Rand
+	NGN Currency // Nigerian Naira
+	KES Currency // Kenyan Shilling
+	GHS Currency // Ghanaian Cedi
+	UGX Currency // Ugandan Shilling
+	TZS Currency // Tanzanian Shilling
+	MAD Currency // Moroccan Dirham
+	ETB Currency // Ethiopian Birr
+	DZD Currency // Algerian Dinar
+	AOA Currency // Angolan Kwanza
+	XOF Currency // West African CFA Franc
+	XAF Currency // Central African CFA Franc
+
+	// Cryptocurrencies
+	BTC Currency // Bitcoin
+	ETH Currency // Ethereum
+)
+
 type isoCurrency struct {
 	Code        string
 	Decimals    int8
@@ -31,6 +118,96 @@ func init() {
 		RegisterCurrencyFull(iso.Code, iso.Symbol, iso.Code, iso.Decimals)
 	}
 	inited = true
+
+	// Initialize typed currency constants
+	initTypedCurrencies()
+}
+
+// initTypedCurrencies initializes all the typed currency constants
+func initTypedCurrencies() {
+	// Americas
+	USD = MustCurrency("USD")
+	CAD = MustCurrency("CAD")
+	MXN = MustCurrency("MXN")
+	BRL = MustCurrency("BRL")
+	ARS = MustCurrency("ARS")
+	CLP = MustCurrency("CLP")
+	COP = MustCurrency("COP")
+	PEN = MustCurrency("PEN")
+	VES = MustCurrency("VES")
+
+	// Europe
+	EUR = MustCurrency("EUR")
+	GBP = MustCurrency("GBP")
+	CHF = MustCurrency("CHF")
+	SEK = MustCurrency("SEK")
+	NOK = MustCurrency("NOK")
+	DKK = MustCurrency("DKK")
+	PLN = MustCurrency("PLN")
+	CZK = MustCurrency("CZK")
+	HUF = MustCurrency("HUF")
+	RON = MustCurrency("RON")
+	BGN = MustCurrency("BGN")
+	HRK = MustCurrency("HRK")
+	RUB = MustCurrency("RUB")
+	UAH = MustCurrency("UAH")
+	TRY = MustCurrency("TRY")
+	ISK = MustCurrency("ISK")
+
+	// Asia Pacific
+	JPY = MustCurrency("JPY")
+	CNY = MustCurrency("CNY")
+	KRW = MustCurrency("KRW")
+	INR = MustCurrency("INR")
+	IDR = MustCurrency("IDR")
+	MYR = MustCurrency("MYR")
+	SGD = MustCurrency("SGD")
+	THB = MustCurrency("THB")
+	PHP = MustCurrency("PHP")
+	VND = MustCurrency("VND")
+	TWD = MustCurrency("TWD")
+	HKD = MustCurrency("HKD")
+	PKR = MustCurrency("PKR")
+	BDT = MustCurrency("BDT")
+	LKR = MustCurrency("LKR")
+	NPR = MustCurrency("NPR")
+	MMK = MustCurrency("MMK")
+	KHR = MustCurrency("KHR")
+	LAK = MustCurrency("LAK")
+	AUD = MustCurrency("AUD")
+	NZD = MustCurrency("NZD")
+
+	// Middle East
+	SAR = MustCurrency("SAR")
+	AED = MustCurrency("AED")
+	ILS = MustCurrency("ILS")
+	QAR = MustCurrency("QAR")
+	KWD = MustCurrency("KWD")
+	BHD = MustCurrency("BHD")
+	OMR = MustCurrency("OMR")
+	JOD = MustCurrency("JOD")
+	LBP = MustCurrency("LBP")
+	EGP = MustCurrency("EGP")
+	IQD = MustCurrency("IQD")
+	IRR = MustCurrency("IRR")
+
+	// Africa
+	ZAR = MustCurrency("ZAR")
+	NGN = MustCurrency("NGN")
+	KES = MustCurrency("KES")
+	GHS = MustCurrency("GHS")
+	UGX = MustCurrency("UGX")
+	TZS = MustCurrency("TZS")
+	MAD = MustCurrency("MAD")
+	ETB = MustCurrency("ETB")
+	DZD = MustCurrency("DZD")
+	AOA = MustCurrency("AOA")
+	XOF = MustCurrency("XOF")
+	XAF = MustCurrency("XAF")
+
+	// Cryptocurrencies
+	BTC = MustCurrency("BTC")
+	ETH = MustCurrency("ETH")
 }
 
 // GetISOCurrency returns ISO currency info by 3-letter code

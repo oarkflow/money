@@ -10,12 +10,23 @@ import (
 )
 
 func main() {
-	usd := money.MustCurrency("USD")
-	eur := money.MustCurrency("EUR")
+	// Using typed currency constants (recommended)
+	usd := money.USD
+	eur := money.EUR
+
+	// Or using the old way with MustCurrency
+	// usd := money.MustCurrency("USD")
+	// eur := money.MustCurrency("EUR")
 
 	// Simple money creation and formatting
 	m := money.NewFromMinor(12345, usd) // $123.45
-	fmt.Println("Formatted:", m.Format("en_US"))
+	fmt.Println("Default format:", m.Format())
+	fmt.Println("Formatted (en_US):", m.Format(money.WithLocale(money.LocaleEnUS)))
+	fmt.Println("Formatted (en_US, no symbol):", m.Format(money.WithLocale(money.LocaleEnUS), money.WithoutSymbol()))
+	fmt.Println("Formatted (en_US, no grouping):", m.Format(money.WithLocale(money.LocaleEnUS), money.WithoutComma()))
+	fmt.Println("Formatted (en_US, no symbol, no grouping):", m.Format(money.WithLocale(money.LocaleEnUS), money.WithoutSymbol(), money.WithoutComma()))
+	fmt.Println("Formatted (de_DE):", m.Format(money.WithLocale(money.LocaleDeDE)))
+	fmt.Println("Formatted (fr_FR):", m.Format(money.WithLocale(money.LocaleFrFR)))
 
 	// Parsing (explicit country-prefixed symbol to avoid ambiguity)
 	p, err := money.ParseMoney("US$123.45")
@@ -39,13 +50,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("Gross after VAT:", gross.Format("en_US"))
+	fmt.Println("Gross after VAT:", gross.Format(money.WithLocale(money.LocaleEnUS)))
 	for i, step := range writer.Slice() {
-		fmt.Printf("  Step %d tax: %s\n", i+1, step.Format("en_US"))
+		fmt.Printf("  Step %d tax: %s\n", i+1, step.Format(money.WithLocale(money.LocaleEnUS)))
 	}
 
 	// FX triangulation example & edge cases
-	gbp := money.RegisterCurrency("GBP", 2)
+	gbp := money.GBP // Using typed currency constant
 	// Case A: normal triangulation (USD->GBP->EUR)
 	r1 := money.FXRate{From: usd, To: gbp, Rate: 7200, Precision: 4}  // 0.7200
 	r2 := money.FXRate{From: gbp, To: eur, Rate: 11800, Precision: 4} // 1.1800
@@ -53,7 +64,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("Triangulated: %s (%s)\n", converted.Format("en_US"), converted.Currency().Code)
+	fmt.Printf("Triangulated: %s (%s)\n", converted.Format(money.WithLocale(money.LocaleEnUS)), converted.Currency().Code)
 
 	// Case B: composing rates with trailing zeros (normalization)
 	rA := money.FXRate{From: usd, To: gbp, Rate: 1234500, Precision: 4} // 123.4500

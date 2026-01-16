@@ -60,7 +60,7 @@ func BenchmarkFormat(b *testing.B) {
 	b.ReportAllocs()
 	var sink string
 	for i := 0; i < b.N; i++ {
-		sink = benchNet.Format("en_US")
+		sink = benchNet.Format(WithLocale(LocaleEnUS))
 	}
 	_ = sink
 }
