@@ -130,6 +130,9 @@ func MustCurrency(code string) Currency {
 
 func (m Money) Minor() int64       { return m.amount }
 func (m Money) Amount() int64      { return m.amount / pow10(m.currency.Decimals) }
+func (m Money) Float64() float64 {
+	return float64(m.amount) / float64(pow10(m.currency.Decimals))
+}
 func (m Money) Currency() Currency { return m.currency }
 func (m Money) IsZero() bool       { return m.amount == 0 }
 func (m Money) IsPositive() bool   { return m.amount > 0 }
@@ -142,6 +145,14 @@ func (m Money) Abs() Money {
 }
 func (m Money) Neg() Money          { return Money{-m.amount, m.currency} }
 func (m Money) Equals(o Money) bool { return m.amount == o.amount && m.currency == o.currency }
+
+// WithCurrency returns a new Money with a different currency.
+// The numeric value (minor units) remains the same.
+// This is useful when you need to reinterpret the same numeric value as a different currency.
+// Example: $100.50 (10050 cents) → €100.50 (10050 cents)
+func (m Money) WithCurrency(currency Currency) Money {
+	return Money{amount: m.amount, currency: currency}
+}
 
 // Arithmetic
 
@@ -317,8 +328,20 @@ func (m *Money) Scan(v any) error {
 	return nil
 }
 
-func Parse(s string) (Money, error) {
+func Parse(s string, currency ...Currency) (Money, error) {
 	parts := strings.Fields(strings.TrimSpace(s))
+	if len(currency) > 0 {
+		c := currency[0]
+		if !c.IsValid() {
+			return Money{}, ErrInvalidCurrency
+		}
+		amt, err := parseAmount(s, c.Decimals)
+		if err != nil {
+			return Money{}, err
+		}
+		return Money{amount: amt, currency: c}, nil
+	}
+
 	if len(parts) != 2 {
 		return Money{}, ErrInvalidFormat
 	}
@@ -345,6 +368,44 @@ func Parse(s string) (Money, error) {
 	}
 
 	return Money{amount: amt, currency: c}, nil
+}
+
+// ParseAny parses various types (string, int64, float64) into Money with the specified currency.
+// If no currency is provided and the value is a string with currency info, it extracts it.
+// Examples:
+//   ParseAny("100.50", usd) → $100.50
+//   ParseAny(100.50, usd) → $100.50
+//   ParseAny(10050, usd) → $100.50 (treats int64 as minor units)
+//   ParseAny("USD 100.50") → $100.50 (extracts currency from string)
+func ParseAny(value any, currency ...Currency) (Money, error) {
+	switch v := value.(type) {
+	case string:
+		return Parse(v, currency...)
+	case int64:
+		if len(currency) == 0 {
+			return Money{}, ErrInvalidCurrency
+		}
+		c := currency[0]
+		if !c.IsValid() {
+			return Money{}, ErrInvalidCurrency
+		}
+		return NewFromMinor(v, c), nil
+	case int:
+		return ParseAny(int64(v), currency...)
+	case float64:
+		if len(currency) == 0 {
+			return Money{}, ErrInvalidCurrency
+		}
+		c := currency[0]
+		if !c.IsValid() {
+			return Money{}, ErrInvalidCurrency
+		}
+		return NewFromFloat(v, c), nil
+	case float32:
+		return ParseAny(float64(v), currency...)
+	default:
+		return Money{}, ErrInvalidFormat
+	}
 }
 
 func parseAmount(s string, decimals int8) (int64, error) {
@@ -396,7 +457,18 @@ func overflowMul(a, b int64) bool {
 	if a == 0 || b == 0 {
 		return false
 	}
-	if a > maxInt64/b || a < minInt64/b {
+	// Convert to absolute values for the check
+	absA := a
+	if absA < 0 {
+		absA = -absA
+	}
+	absB := b
+	if absB < 0 {
+		absB = -absB
+	}
+
+	// Check if multiplication would overflow
+	if absA > maxInt64/absB {
 		return true
 	}
 	return false
@@ -431,6 +503,11 @@ func NewFromMinor(amount int64, currency Currency) Money {
 		amount:   amount,
 		currency: currency,
 	}
+}
+
+// Zero returns a zero Money value for the specified currency
+func Zero(currency Currency) Money {
+	return NewFromMinor(0, currency)
 }
 
 // ParseMoney parses a string like "USD 100.50" or "$100.50"
