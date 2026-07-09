@@ -69,10 +69,10 @@ func TestNewFromMinor(t *testing.T) {
 	usd := RegisterCurrency("USD", 2)
 
 	tests := []struct {
-		name   string
-		minor  int64
-		major  int64
-		float  float64
+		name  string
+		minor int64
+		major int64
+		float float64
 	}{
 		{"Zero", 0, 0, 0.0},
 		{"One dollar", 100, 1, 1.0},
@@ -112,9 +112,9 @@ func TestNewFromFloat(t *testing.T) {
 		{"Negative", -50.25, HALF_UP, -5025},
 
 		// Floating point precision edge cases
-		{"Precision issue 1", 0.1 + 0.2, HALF_UP, 30}, // 0.1 + 0.2 = 0.30000000000000004
+		{"Precision issue 1", 0.1 + 0.2, HALF_UP, 30},   // 0.1 + 0.2 = 0.30000000000000004
 		{"Precision issue 2", 0.07 * 100, HALF_UP, 700}, // 0.07 * 100 = 7.00
-		{"Precision issue 3", 1.005, HALF_UP, 100}, // 1.005 becomes 1.00499... in float
+		{"Precision issue 3", 1.005, HALF_UP, 100},      // 1.005 becomes 1.00499... in float
 
 		// Large numbers
 		{"Large positive", 999999999.99, HALF_UP, 99999999999},
@@ -532,9 +532,9 @@ func TestFloatingPointPrecision(t *testing.T) {
 
 	// These are notorious floating point precision issues
 	tests := []struct {
-		name     string
+		name      string
 		operation func() Money
-		want     int64
+		want      int64
 	}{
 		{
 			"0.1 + 0.2",
@@ -584,9 +584,9 @@ func TestFloatingPointPrecision(t *testing.T) {
 
 // TestCurrencyWithDifferentDecimals tests currencies with different decimal places
 func TestCurrencyWithDifferentDecimals(t *testing.T) {
-	usd := RegisterCurrency("USD", 2)   // 2 decimals
-	jpy := RegisterCurrency("JPY", 0)   // No decimals
-	btc := RegisterCurrency("BTC", 8)   // 8 decimals
+	usd := RegisterCurrency("USD", 2) // 2 decimals
+	jpy := RegisterCurrency("JPY", 0) // No decimals
+	btc := RegisterCurrency("BTC", 8) // 8 decimals
 
 	tests := []struct {
 		name     string
@@ -643,10 +643,10 @@ func TestAllRoundingModes(t *testing.T) {
 	}{
 		{"HALF_UP positive", 100.505, HALF_UP, 10051},
 		{"HALF_UP negative", -100.505, HALF_UP, -10051},
-		{"HALF_DOWN positive", 100.505, HALF_DOWN, 10051}, // 100.505 rounds up at exactly .5
+		{"HALF_DOWN positive", 100.505, HALF_DOWN, 10051},   // 100.505 rounds up at exactly .5
 		{"HALF_DOWN negative", -100.505, HALF_DOWN, -10051}, // Same for negative
-		{"HALF_EVEN even", 100.505, HALF_EVEN, 10050}, // Round to even
-		{"HALF_EVEN odd", 100.515, HALF_EVEN, 10052},  // Round to even
+		{"HALF_EVEN even", 100.505, HALF_EVEN, 10050},       // Round to even
+		{"HALF_EVEN odd", 100.515, HALF_EVEN, 10052},        // Round to even
 		{"UP positive", 100.501, UP, 10051},
 		{"UP negative", -100.501, UP, -10050},
 		{"DOWN positive", 100.509, DOWN, 10050},

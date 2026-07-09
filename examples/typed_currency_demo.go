@@ -1,3 +1,5 @@
+//go:build ignore
+
 package main
 
 import (
@@ -24,9 +26,9 @@ func main() {
 
 	// 2. Using Currency methods to create Money
 	fmt.Println("\n2. Using Currency Methods:")
-	usdAmount := money.USD.New(1000)                    // $1000.00
-	eurAmount := money.EUR.NewFromMinor(250000)         // €2500.00
-	inrAmount := money.INR.NewFromFloat(1234.56)        // Default rounding (HALF_UP)
+	usdAmount := money.USD.New(1000)                                // $1000.00
+	eurAmount := money.EUR.NewFromMinor(250000)                     // €2500.00
+	inrAmount := money.INR.NewFromFloat(1234.56)                    // Default rounding (HALF_UP)
 	inrAmount2 := money.INR.NewFromFloat(1234.565, money.HALF_EVEN) // Explicit rounding
 
 	fmt.Printf("   USD.New(1000): %s\n", usdAmount.Format())

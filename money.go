@@ -1,7 +1,6 @@
 package money
 
 import (
-	"bytes"
 	"database/sql/driver"
 	"encoding"
 	"encoding/json"
@@ -34,7 +33,7 @@ func (c Currency) String() string {
 
 // Equals checks if two currencies are the same
 func (c Currency) Equals(other Currency) bool {
-	return c.Code == other.Code
+	return sameCurrency(c, other)
 }
 
 // New creates a Money instance with the specified amount in major units (e.g., dollars)
@@ -60,21 +59,22 @@ func (c Currency) Zero() Money {
 
 // IsValid checks if the currency has been properly initialized
 func (c Currency) IsValid() bool {
-	return c.Code != ""
+	return validateCurrency(c) == nil
 }
 
 var (
-	ErrCurrencyMismatch = errors.New("currency mismatch")
-	ErrDivisionByZero   = errors.New("division by zero")
-	ErrInvalidAmount    = errors.New("invalid amount")
-	ErrOverflow         = errors.New("arithmetic overflow")
-	ErrInvalidCurrency  = errors.New("invalid currency")
-	ErrInvalidFormat    = errors.New("invalid format")
-	ErrTooManyTaxSteps  = errors.New("too many tax steps")
-	ErrInvalidFXPath    = errors.New("invalid fx path")
-	ErrCorruptProto     = errors.New("protobuf payload corrupt")
-	ErrCorruptFlatbuf   = errors.New("flatbuffer payload corrupt")
-	ErrSmallBuffer      = errors.New("buffer too small")
+	ErrCurrencyMismatch  = errors.New("currency mismatch")
+	ErrDivisionByZero    = errors.New("division by zero")
+	ErrInvalidAmount     = errors.New("invalid amount")
+	ErrOverflow          = errors.New("arithmetic overflow")
+	ErrInvalidCurrency   = errors.New("invalid currency")
+	ErrInvalidFormat     = errors.New("invalid format")
+	ErrTooManyTaxSteps   = errors.New("too many tax steps")
+	ErrInvalidFXPath     = errors.New("invalid fx path")
+	ErrCorruptProto      = errors.New("protobuf payload corrupt")
+	ErrCorruptFlatbuf    = errors.New("flatbuffer payload corrupt")
+	ErrSmallBuffer       = errors.New("buffer too small")
+	ErrInsufficientFunds = errors.New("insufficient funds")
 )
 
 const (
@@ -83,38 +83,101 @@ const (
 )
 
 var (
-	registryMu sync.RWMutex
-	registry   = map[string]Currency{}
+	registryMu     sync.RWMutex
+	registry       = map[string]Currency{}
+	registryFrozen bool
 )
 
-func RegisterCurrency(code string, decimals int8) Currency {
-	c := newCurrency(code, decimals, "", "")
+// FreezeCurrencyRegistry prevents later currency registration or metadata mutation.
+// Call this after application startup in systems that require immutable currency reference data.
+func FreezeCurrencyRegistry() {
 	registryMu.Lock()
-	registry[c.Code] = c
+	registryFrozen = true
 	registryMu.Unlock()
+}
+
+func CurrencyRegistryFrozen() bool {
+	registryMu.RLock()
+	frozen := registryFrozen
+	registryMu.RUnlock()
+	return frozen
+}
+
+func RegisterCurrency(code string, decimals int8) Currency {
+	c, err := RegisterCurrencyStrict(code, decimals)
+	if err != nil {
+		panic(err)
+	}
 	return c
 }
 
 func RegisterCurrencyFull(code, symbol, name string, decimals int8) Currency {
-	c := newCurrency(code, decimals, symbol, name)
-	registryMu.Lock()
-	registry[c.Code] = c
-	registryMu.Unlock()
+	c, err := RegisterCurrencyFullStrict(code, symbol, name, decimals)
+	if err != nil {
+		panic(err)
+	}
 	return c
 }
 
-func newCurrency(code string, decimals int8, symbol, name string) Currency {
-	return Currency{
-		Code:     strings.ToUpper(code),
-		Decimals: decimals,
-		Symbol:   symbol,
-		Name:     name,
+func RegisterCurrencyStrict(code string, decimals int8) (Currency, error) {
+	return RegisterCurrencyFullStrict(code, "", "", decimals)
+}
+
+func RegisterCurrencyFullStrict(code, symbol, name string, decimals int8) (Currency, error) {
+	c, err := newCurrencyChecked(code, decimals, symbol, name)
+	if err != nil {
+		return Currency{}, err
 	}
+	registryMu.Lock()
+	defer registryMu.Unlock()
+	if registryFrozen {
+		if existing, ok := registry[c.Code]; ok && existing == c {
+			return existing, nil
+		}
+		return Currency{}, ErrInvalidCurrency
+	}
+	if existing, ok := registry[c.Code]; ok {
+		if existing.Decimals != c.Decimals {
+			return Currency{}, ErrInvalidCurrency
+		}
+		// Preserve existing reference metadata instead of degrading it with a later minimal registration.
+		if c.Symbol == "" {
+			c.Symbol = existing.Symbol
+		}
+		if c.Name == "" {
+			c.Name = existing.Name
+		}
+	}
+	registry[c.Code] = c
+	return c, nil
+}
+
+func newCurrency(code string, decimals int8, symbol, name string) Currency {
+	c, err := newCurrencyChecked(code, decimals, symbol, name)
+	if err != nil {
+		panic(err)
+	}
+	return c
+}
+
+func newCurrencyChecked(code string, decimals int8, symbol, name string) (Currency, error) {
+	code, err := normalizeCurrencyCodeStrict(code)
+	if err != nil {
+		return Currency{}, err
+	}
+	if err := validateDecimals(decimals); err != nil {
+		return Currency{}, err
+	}
+	return Currency{Code: code, Decimals: decimals, Symbol: symbol, Name: name}, nil
 }
 
 func GetCurrency(code string) (Currency, bool) {
+	code, err := normalizeCurrencyCodeStrict(code)
+	if err != nil {
+		return Currency{}, false
+	}
 	registryMu.RLock()
-	c, ok := registry[strings.ToUpper(code)]
+	c, ok := registry[code]
 	registryMu.RUnlock()
 	return c, ok
 }
@@ -128,8 +191,8 @@ func MustCurrency(code string) Currency {
 
 // Accessors
 
-func (m Money) Minor() int64       { return m.amount }
-func (m Money) Amount() int64      { return m.amount / pow10(m.currency.Decimals) }
+func (m Money) Minor() int64  { return m.amount }
+func (m Money) Amount() int64 { return m.amount / pow10(m.currency.Decimals) }
 func (m Money) Float64() float64 {
 	return float64(m.amount) / float64(pow10(m.currency.Decimals))
 }
@@ -138,13 +201,40 @@ func (m Money) IsZero() bool       { return m.amount == 0 }
 func (m Money) IsPositive() bool   { return m.amount > 0 }
 func (m Money) IsNegative() bool   { return m.amount < 0 }
 func (m Money) Abs() Money {
-	if m.amount < 0 {
-		return Money{-m.amount, m.currency}
+	v, err := safeAbs64(m.amount)
+	if err != nil {
+		panic(err)
 	}
-	return m
+	return Money{v, m.currency}
 }
-func (m Money) Neg() Money          { return Money{-m.amount, m.currency} }
-func (m Money) Equals(o Money) bool { return m.amount == o.amount && m.currency == o.currency }
+
+func (m Money) AbsChecked() (Money, error) {
+	v, err := safeAbs64(m.amount)
+	if err != nil {
+		return Money{}, err
+	}
+	return Money{v, m.currency}, nil
+}
+
+func (m Money) Neg() Money {
+	v, err := checkedNeg64(m.amount)
+	if err != nil {
+		panic(err)
+	}
+	return Money{v, m.currency}
+}
+
+func (m Money) NegChecked() (Money, error) {
+	v, err := checkedNeg64(m.amount)
+	if err != nil {
+		return Money{}, err
+	}
+	return Money{v, m.currency}, nil
+}
+
+func (m Money) Equals(o Money) bool {
+	return m.amount == o.amount && sameCurrency(m.currency, o.currency)
+}
 
 // WithCurrency returns a new Money with a different currency.
 // The numeric value (minor units) remains the same.
@@ -157,7 +247,7 @@ func (m Money) WithCurrency(currency Currency) Money {
 // Arithmetic
 
 func (m Money) Add(o Money) (Money, error) {
-	if m.currency != o.currency {
+	if !sameCurrency(m.currency, o.currency) {
 		return Money{}, ErrCurrencyMismatch
 	}
 	if overflowAdd(m.amount, o.amount) {
@@ -167,13 +257,17 @@ func (m Money) Add(o Money) (Money, error) {
 }
 
 func (m Money) Sub(o Money) (Money, error) {
-	if m.currency != o.currency {
+	if !sameCurrency(m.currency, o.currency) {
 		return Money{}, ErrCurrencyMismatch
 	}
-	if overflowAdd(m.amount, -o.amount) {
+	neg, err := checkedNeg64(o.amount)
+	if err != nil {
+		return Money{}, err
+	}
+	if overflowAdd(m.amount, neg) {
 		return Money{}, ErrOverflow
 	}
-	return Money{amount: m.amount - o.amount, currency: m.currency}, nil
+	return Money{amount: m.amount + neg, currency: m.currency}, nil
 }
 
 func (m Money) Mul(k int64) (Money, error) {
@@ -188,37 +282,55 @@ func (m Money) Mul(k int64) (Money, error) {
 
 // MulRatio multiplies by numerator/denominator with rounding
 func (m Money) MulRatio(num, den int64, r RoundingMode) (Money, error) {
-	if den == 0 {
-		return Money{}, ErrDivisionByZero
-	}
-	if overflowMul(m.amount, num) {
-		return Money{}, ErrOverflow
-	}
-	result := (m.amount * num) / den
-	remainder := (m.amount * num) % den
-	if remainder != 0 {
-		result = applyRounding(result, remainder, den, r)
+	result, err := mulDivRound(m.amount, num, den, r)
+	if err != nil {
+		return Money{}, err
 	}
 	return Money{amount: result, currency: m.currency}, nil
 }
 
-// Percent calculates percentage of money
+// Percent calculates percentage of money using a float64 compatibility API.
+// Prefer PercentBPS or MulRatio for audited financial paths.
 func (m Money) Percent(pct float64, r RoundingMode) Money {
-	result := float64(m.amount) * pct / 100.0
-	return Money{amount: roundFloat(result, r), currency: m.currency}
+	result, err := roundFloatChecked(float64(m.amount)*pct/100.0, r)
+	if err != nil {
+		panic(err)
+	}
+	return Money{amount: result, currency: m.currency}
+}
+
+// PercentBPS calculates a percentage using basis points: 100 = 1%, 10000 = 100%.
+func (m Money) PercentBPS(bps int64, r RoundingMode) (Money, error) {
+	if bps < 0 {
+		return Money{}, ErrInvalidAmount
+	}
+	result, err := mulDivRound(m.amount, bps, 10000, r)
+	if err != nil {
+		return Money{}, err
+	}
+	return Money{amount: result, currency: m.currency}, nil
 }
 
 func (m Money) Div(k int64) (Money, error) {
-	if k == 0 {
-		return Money{}, ErrDivisionByZero
+	result, err := checkedDivRound(m.amount, k, TRUNC)
+	if err != nil {
+		return Money{}, err
 	}
-	return Money{amount: m.amount / k, currency: m.currency}, nil
+	return Money{amount: result, currency: m.currency}, nil
+}
+
+func (m Money) DivRound(k int64, r RoundingMode) (Money, error) {
+	result, err := checkedDivRound(m.amount, k, r)
+	if err != nil {
+		return Money{}, err
+	}
+	return Money{amount: result, currency: m.currency}, nil
 }
 
 // Comparison
 
 func (m Money) Cmp(o Money) (int, error) {
-	if m.currency != o.currency {
+	if !sameCurrency(m.currency, o.currency) {
 		return 0, ErrCurrencyMismatch
 	}
 	switch {
@@ -232,18 +344,20 @@ func (m Money) Cmp(o Money) (int, error) {
 }
 
 func appendAmount(dst []byte, v int64, decimals int8) []byte {
-	pow := pow10(decimals)
-	whole := v / pow
-	frac := v % pow
-	if frac < 0 {
-		frac = -frac
+	pow := uint64(pow10(decimals))
+	uv := uint64(v)
+	if v < 0 {
+		dst = append(dst, '-')
+		uv = uint64(-(v + 1)) + 1
 	}
 
-	dst = strconv.AppendInt(dst, whole, 10)
+	whole := uv / pow
+	frac := uv % pow
+	dst = strconv.AppendUint(dst, whole, 10)
 
 	if decimals > 0 {
 		dst = append(dst, '.')
-		f := strconv.AppendInt(nil, frac, 10)
+		f := strconv.AppendUint(nil, frac, 10)
 		for i := len(f); i < int(decimals); i++ {
 			dst = append(dst, '0')
 		}
@@ -252,14 +366,25 @@ func appendAmount(dst []byte, v int64, decimals int8) []byte {
 	return dst
 }
 
+// Canonical returns the stable wire/storage representation: "CODE amount".
+func (m Money) Canonical() string {
+	buf := make([]byte, 0, 4+24)
+	buf = append(buf, m.currency.Code...)
+	buf = append(buf, ' ')
+	buf = appendAmount(buf, m.amount, m.currency.Decimals)
+	return string(buf)
+}
+
 func (m Money) MarshalJSON() ([]byte, error) {
-	buf := bytes.NewBuffer(make([]byte, 0, 64))
-	buf.WriteString(`{"currency":"`)
-	buf.WriteString(m.currency.Code)
-	buf.WriteString(`","amount":"`)
-	buf.Write(appendAmount(nil, m.amount, m.currency.Decimals))
-	buf.WriteString(`"}`)
-	return buf.Bytes(), nil
+	return json.Marshal(struct {
+		Currency string `json:"currency"`
+		Amount   string `json:"amount"`
+		Minor    int64  `json:"minor"`
+	}{
+		Currency: m.currency.Code,
+		Amount:   string(appendAmount(nil, m.amount, m.currency.Decimals)),
+		Minor:    m.amount,
+	})
 }
 
 func (m *Money) UnmarshalJSON(b []byte) error {
@@ -287,7 +412,7 @@ var _ encoding.TextMarshaler = Money{}
 var _ encoding.TextUnmarshaler = (*Money)(nil)
 
 func (m Money) MarshalText() ([]byte, error) {
-	return []byte(m.String()), nil
+	return []byte(m.Canonical()), nil
 }
 
 func (m *Money) UnmarshalText(b []byte) error {
@@ -300,7 +425,7 @@ func (m *Money) UnmarshalText(b []byte) error {
 }
 
 func (m Money) Value() (driver.Value, error) {
-	return m.String(), nil
+	return m.Canonical(), nil
 }
 
 func (m *Money) Scan(v any) error {
@@ -373,10 +498,11 @@ func Parse(s string, currency ...Currency) (Money, error) {
 // ParseAny parses various types (string, int64, float64) into Money with the specified currency.
 // If no currency is provided and the value is a string with currency info, it extracts it.
 // Examples:
-//   ParseAny("100.50", usd) → $100.50
-//   ParseAny(100.50, usd) → $100.50
-//   ParseAny(10050, usd) → $100.50 (treats int64 as minor units)
-//   ParseAny("USD 100.50") → $100.50 (extracts currency from string)
+//
+//	ParseAny("100.50", usd) → $100.50
+//	ParseAny(100.50, usd) → $100.50
+//	ParseAny(10050, usd) → $100.50 (treats int64 as minor units)
+//	ParseAny("USD 100.50") → $100.50 (extracts currency from string)
 func ParseAny(value any, currency ...Currency) (Money, error) {
 	switch v := value.(type) {
 	case string:
@@ -409,35 +535,69 @@ func ParseAny(value any, currency ...Currency) (Money, error) {
 }
 
 func parseAmount(s string, decimals int8) (int64, error) {
-	neg := false
-	if strings.HasPrefix(s, "-") {
-		neg = true
-		s = s[1:]
+	if err := validateDecimals(decimals); err != nil {
+		return 0, err
 	}
-
-	parts := strings.SplitN(s, ".", 2)
-	whole, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
+	s = strings.TrimSpace(s)
+	if s == "" {
 		return 0, ErrInvalidFormat
 	}
 
-	var frac int64
-	if len(parts) == 2 {
-		f := parts[1]
-		if len(f) > int(decimals) {
-			f = f[:decimals]
-		}
-		for len(f) < int(decimals) {
-			f += "0"
-		}
-		frac, err = strconv.ParseInt(f, 10, 64)
-		if err != nil {
+	neg := false
+	if s[0] == '-' || s[0] == '+' {
+		neg = s[0] == '-'
+		s = s[1:]
+		if s == "" {
 			return 0, ErrInvalidFormat
 		}
 	}
 
-	val := whole*pow10(decimals) + frac
+	parts := strings.Split(s, ".")
+	if len(parts) > 2 || parts[0] == "" {
+		return 0, ErrInvalidFormat
+	}
+	for _, ch := range parts[0] {
+		if ch < '0' || ch > '9' {
+			return 0, ErrInvalidFormat
+		}
+	}
+
+	pow := pow10(decimals)
+	whole, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		return 0, ErrInvalidFormat
+	}
+	if overflowMul(whole, pow) {
+		return 0, ErrOverflow
+	}
+	val := whole * pow
+
+	if len(parts) == 2 {
+		fracStr := parts[1]
+		if fracStr == "" || len(fracStr) > int(decimals) {
+			return 0, ErrInvalidFormat
+		}
+		for _, ch := range fracStr {
+			if ch < '0' || ch > '9' {
+				return 0, ErrInvalidFormat
+			}
+		}
+		for len(fracStr) < int(decimals) {
+			fracStr += "0"
+		}
+		frac, err := strconv.ParseInt(fracStr, 10, 64)
+		if err != nil {
+			return 0, ErrInvalidFormat
+		}
+		if overflowAdd(val, frac) {
+			return 0, ErrOverflow
+		}
+		val += frac
+	}
 	if neg {
+		if val == minInt64 {
+			return 0, ErrOverflow
+		}
 		val = -val
 	}
 	return val, nil
@@ -457,52 +617,79 @@ func overflowMul(a, b int64) bool {
 	if a == 0 || b == 0 {
 		return false
 	}
-	// Convert to absolute values for the check
-	absA := a
-	if absA < 0 {
-		absA = -absA
+	if a > 0 {
+		if b > 0 {
+			return a > maxInt64/b
+		}
+		return b < minInt64/a
 	}
-	absB := b
-	if absB < 0 {
-		absB = -absB
+	if b > 0 {
+		return a < minInt64/b
 	}
-
-	// Check if multiplication would overflow
-	if absA > maxInt64/absB {
-		return true
-	}
-	return false
+	return b < maxInt64/a
 }
 
-// New creates a new Money instance from a whole amount
+// New creates a new Money instance from a whole amount.
+// It panics on invalid currency or overflow. Use NewChecked for error-returning construction.
 func New(amount int64, currency Currency) Money {
-	return Money{
-		amount:   amount * pow10(currency.Decimals),
-		currency: currency,
+	m, err := NewChecked(amount, currency)
+	if err != nil {
+		panic(err)
 	}
+	return m
 }
 
-// NewFromFloat creates Money from a float64 (use sparingly, prefer integer methods)
-// Optional rounding mode defaults to HALF_UP if not provided
+// NewChecked creates a new Money instance from a whole amount and returns errors instead of panicking.
+func NewChecked(amount int64, currency Currency) (Money, error) {
+	if err := validateCurrency(currency); err != nil {
+		return Money{}, err
+	}
+	pow := pow10(currency.Decimals)
+	if overflowMul(amount, pow) {
+		return Money{}, ErrOverflow
+	}
+	return Money{amount: amount * pow, currency: currency}, nil
+}
+
+// NewFromFloat creates Money from a float64 compatibility API.
+// Prefer Parse, NewChecked, NewFromMinor, or MulRatio for audited financial paths.
 func NewFromFloat(amount float64, currency Currency, round ...RoundingMode) Money {
-	roundMode := HALF_UP // default
+	m, err := NewFromFloatChecked(amount, currency, round...)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
+
+// NewFromFloatChecked creates Money from a float64 and returns errors on invalid input/overflow.
+func NewFromFloatChecked(amount float64, currency Currency, round ...RoundingMode) (Money, error) {
+	if err := validateCurrency(currency); err != nil {
+		return Money{}, err
+	}
+	roundMode := HALF_UP
 	if len(round) > 0 {
 		roundMode = round[0]
 	}
 	multiplier := float64(pow10(currency.Decimals))
-	result := amount * multiplier
-	return Money{
-		amount:   roundFloat(result, roundMode),
-		currency: currency,
+	minor, err := roundFloatChecked(amount*multiplier, roundMode)
+	if err != nil {
+		return Money{}, err
 	}
+	return Money{amount: minor, currency: currency}, nil
 }
 
-// NewFromMinor creates Money directly from the smallest unit (e.g., cents)
+// NewFromMinor creates Money directly from the smallest unit (e.g., cents).
+// It panics on invalid currency. Use NewFromMinorChecked for error-returning construction.
 func NewFromMinor(amount int64, currency Currency) Money {
-	return Money{
-		amount:   amount,
-		currency: currency,
+	m, err := NewFromMinorChecked(amount, currency)
+	if err != nil {
+		panic(err)
 	}
+	return m
+}
+
+func NewFromMinorChecked(amount int64, currency Currency) (Money, error) {
+	return checkedMoney(amount, currency)
 }
 
 // Zero returns a zero Money value for the specified currency
@@ -607,12 +794,5 @@ func ParseMoney(s string) (Money, error) {
 
 // pow10 calculates 10^n without allocation
 func pow10(n int8) int64 {
-	if n == 0 {
-		return 1
-	}
-	result := int64(10)
-	for i := int8(1); i < n; i++ {
-		result *= 10
-	}
-	return result
+	return mustPow10(n)
 }

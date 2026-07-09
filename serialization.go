@@ -81,7 +81,7 @@ func (m *Money) UnmarshalProto(b []byte) error {
 				return ErrCorruptProto
 			}
 			val, consumed, ok := decodeVarint(b[i:])
-			if !ok {
+			if !ok || val > uint64(maxCurrencyDecimals) {
 				return ErrCorruptProto
 			}
 			i += consumed
@@ -121,9 +121,13 @@ func (m *Money) UnmarshalProto(b []byte) error {
 		if !decimalsSeen {
 			return ErrInvalidCurrency
 		}
-		curr = newCurrency(code, decimals, "", "")
+		var err error
+		curr, err = newCurrencyChecked(code, decimals, "", "")
+		if err != nil {
+			return err
+		}
 	} else if decimalsSeen && curr.Decimals != decimals {
-		curr.Decimals = decimals
+		return ErrInvalidCurrency
 	}
 
 	m.amount = amount
@@ -273,12 +277,19 @@ func (m *Money) UnmarshalFlatBuffer(b []byte) error {
 	code := string(b[strData : strData+stringLen])
 
 	decimals := int8(b[decimalsPos])
+	if validateDecimals(decimals) != nil {
+		return ErrCorruptFlatbuf
+	}
 
 	curr, ok := GetCurrency(code)
 	if !ok {
-		curr = newCurrency(code, decimals, "", "")
-	} else if curr.Decimals == 0 {
-		curr.Decimals = decimals
+		var err error
+		curr, err = newCurrencyChecked(code, decimals, "", "")
+		if err != nil {
+			return err
+		}
+	} else if curr.Decimals != decimals {
+		return ErrInvalidCurrency
 	}
 
 	m.amount = amount

@@ -50,21 +50,21 @@ const (
 	LocaleItCH Locale = "it_CH" // Switzerland (Italian)
 
 	// Asia Pacific
-	LocaleJaJP Locale = "ja_JP" // Japan
-	LocaleZhCN Locale = "zh_CN" // China
-	LocaleZhHK Locale = "zh_HK" // Hong Kong
-	LocaleZhTW Locale = "zh_TW" // Taiwan
-	LocaleKoKR Locale = "ko_KR" // South Korea
-	LocaleHiIN Locale = "hi_IN" // India
-	LocaleMsMY Locale = "ms_MY" // Malaysia
-	LocaleNeNP Locale = "ne_NP" // Nepal
-	LocaleThTH Locale = "th_TH" // Thailand
-	LocaleIdID Locale = "id_ID" // Indonesia
-	LocaleViVN Locale = "vi_VN" // Vietnam
+	LocaleJaJP  Locale = "ja_JP"  // Japan
+	LocaleZhCN  Locale = "zh_CN"  // China
+	LocaleZhHK  Locale = "zh_HK"  // Hong Kong
+	LocaleZhTW  Locale = "zh_TW"  // Taiwan
+	LocaleKoKR  Locale = "ko_KR"  // South Korea
+	LocaleHiIN  Locale = "hi_IN"  // India
+	LocaleMsMY  Locale = "ms_MY"  // Malaysia
+	LocaleNeNP  Locale = "ne_NP"  // Nepal
+	LocaleThTH  Locale = "th_TH"  // Thailand
+	LocaleIdID  Locale = "id_ID"  // Indonesia
+	LocaleViVN  Locale = "vi_VN"  // Vietnam
 	LocaleFilPH Locale = "fil_PH" // Philippines
-	LocaleEnSG Locale = "en_SG" // Singapore
-	LocaleEnAU Locale = "en_AU" // Australia
-	LocaleEnNZ Locale = "en_NZ" // New Zealand
+	LocaleEnSG  Locale = "en_SG"  // Singapore
+	LocaleEnAU  Locale = "en_AU"  // Australia
+	LocaleEnNZ  Locale = "en_NZ"  // New Zealand
 
 	// Middle East & Africa
 	LocaleArSA Locale = "ar_SA" // Saudi Arabia
@@ -103,21 +103,21 @@ var localeFormats = map[Locale]FormatOptions{
 	LocaleItCH: {ShowSymbol: true, GroupSep: "'", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: true},
 
 	// Asia Pacific
-	LocaleJaJP: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleZhCN: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleZhHK: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleZhTW: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleKoKR: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleHiIN: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleMsMY: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleNeNP: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: true},
-	LocaleThTH: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleIdID: {ShowSymbol: true, GroupSep: ".", DecimalSep: ",", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleViVN: {ShowSymbol: true, GroupSep: ".", DecimalSep: ",", SymbolFirst: false, SpaceAfterSym: true},
+	LocaleJaJP:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleZhCN:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleZhHK:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleZhTW:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleKoKR:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleHiIN:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleMsMY:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleNeNP:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: true},
+	LocaleThTH:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleIdID:  {ShowSymbol: true, GroupSep: ".", DecimalSep: ",", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleViVN:  {ShowSymbol: true, GroupSep: ".", DecimalSep: ",", SymbolFirst: false, SpaceAfterSym: true},
 	LocaleFilPH: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleEnSG: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleEnAU: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
-	LocaleEnNZ: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleEnSG:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleEnAU:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
+	LocaleEnNZ:  {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: true, SpaceAfterSym: false},
 
 	// Middle East & Africa
 	LocaleArSA: {ShowSymbol: true, GroupSep: ",", DecimalSep: ".", SymbolFirst: false, SpaceAfterSym: true},
@@ -131,8 +131,8 @@ type FormatOption func(*formatConfig)
 
 // formatConfig holds the configuration for formatting
 type formatConfig struct {
-	locale      *Locale
-	showSymbol  bool
+	locale       *Locale
+	showSymbol   bool
 	showGroupSep bool
 }
 
@@ -159,16 +159,17 @@ func WithoutComma() FormatOption {
 
 // Format returns formatted money string with optional functional options.
 // Usage:
-//   m.Format() - uses currency's default locale with symbol and grouping
-//   m.Format(WithLocale(LocaleEnUS)) - uses specified locale
-//   m.Format(WithLocale(LocaleEnUS), WithoutSymbol()) - no symbol
-//   m.Format(WithLocale(LocaleEnUS), WithoutComma()) - no grouping
-//   m.Format(WithoutSymbol(), WithoutComma()) - no symbol or grouping with default locale
+//
+//	m.Format() - uses currency's default locale with symbol and grouping
+//	m.Format(WithLocale(LocaleEnUS)) - uses specified locale
+//	m.Format(WithLocale(LocaleEnUS), WithoutSymbol()) - no symbol
+//	m.Format(WithLocale(LocaleEnUS), WithoutComma()) - no grouping
+//	m.Format(WithoutSymbol(), WithoutComma()) - no symbol or grouping with default locale
 func (m Money) Format(opts ...FormatOption) string {
 	// Default configuration
 	cfg := &formatConfig{
-		locale:      nil, // will be set to default if not provided
-		showSymbol:  true,
+		locale:       nil, // will be set to default if not provided
+		showSymbol:   true,
 		showGroupSep: true,
 	}
 
@@ -277,20 +278,21 @@ func (m Money) FormatWith(opts FormatOptions) string {
 	buf.Grow(32)
 
 	isNeg := m.amount < 0
-	amount := m.amount
+	amount := uint64(m.amount)
 	if isNeg {
-		amount = -amount
+		amount = uint64(-(m.amount + 1)) + 1
 	}
 
 	// Format number
-	whole := amount / pow10(m.currency.Decimals)
-	frac := amount % pow10(m.currency.Decimals)
+	pow := uint64(pow10(m.currency.Decimals))
+	whole := amount / pow
+	frac := amount % pow
 
-	wholeStr := formatWithGroups(whole, opts.GroupSep)
+	wholeStr := formatUnsignedWithGroups(whole, opts.GroupSep)
 
 	var numStr string
 	if m.currency.Decimals > 0 {
-		fracStr := strconv.FormatInt(frac, 10)
+		fracStr := strconv.FormatUint(frac, 10)
 		for len(fracStr) < int(m.currency.Decimals) {
 			fracStr = "0" + fracStr
 		}
@@ -348,6 +350,24 @@ func formatWithGroups(n int64, sep string) string {
 	var buf strings.Builder
 	buf.Grow(len(str) + len(str)/3)
 
+	for i, r := range str {
+		if i > 0 && (len(str)-i)%3 == 0 {
+			buf.WriteString(sep)
+		}
+		buf.WriteRune(r)
+	}
+	return buf.String()
+}
+func formatUnsignedWithGroups(n uint64, sep string) string {
+	if n == 0 {
+		return "0"
+	}
+	str := strconv.FormatUint(n, 10)
+	if len(str) <= 3 || sep == "" {
+		return str
+	}
+	var buf strings.Builder
+	buf.Grow(len(str) + len(str)/3)
 	for i, r := range str {
 		if i > 0 && (len(str)-i)%3 == 0 {
 			buf.WriteString(sep)

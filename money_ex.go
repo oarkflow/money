@@ -58,10 +58,11 @@ func sign(a, b int64) int64 {
 }
 
 func abs64(v int64) int64 {
-	if v < 0 {
-		return -v
+	x, err := safeAbs64(v)
+	if err != nil {
+		panic(err)
 	}
-	return v
+	return x
 }
 
 // SliceWriter allows reuse of caller-provided buffers
@@ -91,40 +92,34 @@ func (w *SliceWriter[T]) Slice() []T {
 type TaxRate int64
 
 // AddTaxExclusive: price + tax
-func AddTaxExclusive(
-	net Money,
-	rate TaxRate,
-	mode RoundingMode,
-) (tax Money, gross Money, err error) {
-
-	taxAmt := round(
-		net.amount*int64(rate),
-		10000,
-		mode,
-	)
-
-	tax = Money{amount: taxAmt, currency: net.currency}
+func AddTaxExclusive(net Money, rate TaxRate, mode RoundingMode) (tax Money, gross Money, err error) {
+	if rate < 0 {
+		return Money{}, Money{}, ErrInvalidAmount
+	}
+	tax, err = net.PercentBPS(int64(rate), mode)
+	if err != nil {
+		return Money{}, Money{}, err
+	}
 	gross, err = net.Add(tax)
-	return
+	return tax, gross, err
 }
 
 // RemoveTaxInclusive: gross → net + tax
-func RemoveTaxInclusive(
-	gross Money,
-	rate TaxRate,
-	mode RoundingMode,
-) (net Money, tax Money, err error) {
-
+func RemoveTaxInclusive(gross Money, rate TaxRate, mode RoundingMode) (net Money, tax Money, err error) {
+	if rate < 0 {
+		return Money{}, Money{}, ErrInvalidAmount
+	}
 	divisor := int64(10000 + rate)
-	netAmt := round(
-		gross.amount*10000,
-		divisor,
-		mode,
-	)
-
+	if divisor <= 0 {
+		return Money{}, Money{}, ErrInvalidAmount
+	}
+	netAmt, err := mulDivRound(gross.amount, 10000, divisor, mode)
+	if err != nil {
+		return Money{}, Money{}, err
+	}
 	net = Money{amount: netAmt, currency: gross.currency}
 	tax, err = gross.Sub(net)
-	return
+	return net, tax, err
 }
 
 func ConvertFXBulk(
@@ -194,7 +189,13 @@ func (g VATGroup) Apply(
 		if step.Cascade {
 			applyBase = grossMinor
 		}
-		taxMinor := round(applyBase*int64(step.Rate), 10000, mode)
+		if step.Rate < 0 {
+			return Money{}, ErrInvalidAmount
+		}
+		taxMinor, err := mulDivRound(applyBase, int64(step.Rate), 10000, mode)
+		if err != nil {
+			return Money{}, err
+		}
 		if trace != nil {
 			if !trace.Write(Money{amount: taxMinor, currency: currency}) {
 				return Money{}, ErrInvalidAmount
@@ -223,7 +224,7 @@ func NewFXTriangle(ab, bc FXRate) (FXTriangle, error) {
 }
 
 func (t FXTriangle) Convert(m Money, mode RoundingMode) (Money, error) {
-	if m.currency != t.LegAB.From {
+	if !sameCurrency(m.currency, t.LegAB.From) {
 		return Money{}, ErrInvalidFXPath
 	}
 	leg, err := ConvertFX(m, t.LegAB, mode)
@@ -247,24 +248,26 @@ func TriangulateFX(
 }
 
 func composeFX(a, b FXRate) (FXRate, error) {
-	if a.To != b.From {
+	if !sameCurrency(a.To, b.From) {
 		return FXRate{}, ErrInvalidFXPath
 	}
-	if a.Rate == 0 || b.Rate == 0 {
-		return FXRate{From: a.From, To: b.To}, nil
+	if a.Rate <= 0 || b.Rate <= 0 {
+		return FXRate{}, ErrInvalidAmount
 	}
-	if overflowMul(a.Rate, b.Rate) {
-		return FXRate{}, ErrOverflow
+	raw, err := mulDivRoundMany([]int64{a.Rate, b.Rate}, []int64{1}, TRUNC)
+	if err != nil {
+		return FXRate{}, err
 	}
-	raw := a.Rate * b.Rate
 	precision := a.Precision + b.Precision
 	normRate, normPrecision := normalizeFixed(raw, precision)
-	return FXRate{
-		From:      a.From,
-		To:        b.To,
-		Rate:      normRate,
-		Precision: normPrecision,
-	}, nil
+	for normPrecision > maxCurrencyDecimals && normRate%10 == 0 {
+		normRate /= 10
+		normPrecision--
+	}
+	if validateDecimals(normPrecision) != nil {
+		return FXRate{}, ErrOverflow
+	}
+	return FXRate{From: a.From, To: b.To, Rate: normRate, Precision: normPrecision}, nil
 }
 
 func normalizeFixed(rate int64, precision int8) (int64, int8) {

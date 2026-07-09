@@ -40,51 +40,37 @@ type TaxBreakdown struct {
 
 // ApplyTax calculates tax on money
 func (m Money) ApplyTax(tax Tax) (TaxResult, error) {
+	if tax.Rate < 0 {
+		return TaxResult{}, ErrInvalidAmount
+	}
 	switch tax.Type {
 	case TaxExclusive:
-		taxAmount := m.amount * tax.Rate / 10000
-		if tax.Rate%10000 != 0 {
-			remainder := (m.amount * tax.Rate) % 10000
-			taxAmount = applyRounding(taxAmount, remainder, 10000, tax.Rounding)
+		taxMoney, err := m.PercentBPS(tax.Rate, tax.Rounding)
+		if err != nil {
+			return TaxResult{}, err
 		}
-
-		taxMoney := Money{amount: taxAmount, currency: m.currency}
 		total, err := m.Add(taxMoney)
 		if err != nil {
 			return TaxResult{}, err
 		}
-
-		return TaxResult{
-			Base:      m,
-			Tax:       taxMoney,
-			Total:     total,
-			Breakdown: []TaxBreakdown{{Name: tax.Name, Amount: taxMoney}},
-		}, nil
+		return TaxResult{Base: m, Tax: taxMoney, Total: total, Breakdown: []TaxBreakdown{{Name: tax.Name, Amount: taxMoney}}}, nil
 
 	case TaxInclusive:
-		// Base = Total / (1 + rate)
-		divisor := 10000 + tax.Rate
-		baseAmount := (m.amount * 10000) / divisor
-		remainder := (m.amount * 10000) % divisor
-
-		if remainder != 0 {
-			baseAmount = applyRounding(baseAmount, remainder, divisor, tax.Rounding)
+		divisor := int64(10000) + tax.Rate
+		if divisor <= 0 {
+			return TaxResult{}, ErrInvalidAmount
 		}
-
+		baseAmount, err := mulDivRound(m.amount, 10000, divisor, tax.Rounding)
+		if err != nil {
+			return TaxResult{}, err
+		}
 		base := Money{amount: baseAmount, currency: m.currency}
 		taxMoney, err := m.Sub(base)
 		if err != nil {
 			return TaxResult{}, err
 		}
-
-		return TaxResult{
-			Base:      base,
-			Tax:       taxMoney,
-			Total:     m,
-			Breakdown: []TaxBreakdown{{Name: tax.Name, Amount: taxMoney}},
-		}, nil
+		return TaxResult{Base: base, Tax: taxMoney, Total: m, Breakdown: []TaxBreakdown{{Name: tax.Name, Amount: taxMoney}}}, nil
 	}
-
 	return TaxResult{}, ErrInvalidAmount
 }
 
@@ -128,21 +114,20 @@ func (m Money) ApplyMultiTax(taxes []Tax) (TaxResult, error) {
 // ApplyFee applies a fee to money
 func (m Money) ApplyFee(fee Fee) (Money, Money, error) {
 	var feeAmount Money
-
 	if fee.Amount.currency.Code != "" {
-		// Fixed fee
-		if fee.Amount.currency != m.currency {
+		if !sameCurrency(fee.Amount.currency, m.currency) {
 			return Money{}, Money{}, ErrCurrencyMismatch
 		}
 		feeAmount = fee.Amount
 	} else {
-		// Percentage fee
-		amount := m.amount * fee.Rate / 10000
-		if fee.Rate%10000 != 0 {
-			remainder := (m.amount * fee.Rate) % 10000
-			amount = applyRounding(amount, remainder, 10000, fee.Rounding)
+		if fee.Rate < 0 {
+			return Money{}, Money{}, ErrInvalidAmount
 		}
-		feeAmount = Money{amount: amount, currency: m.currency}
+		var err error
+		feeAmount, err = m.PercentBPS(fee.Rate, fee.Rounding)
+		if err != nil {
+			return Money{}, Money{}, err
+		}
 	}
 
 	switch fee.Type {
@@ -153,7 +138,6 @@ func (m Money) ApplyFee(fee Fee) (Money, Money, error) {
 		base, err := m.Sub(feeAmount)
 		return base, feeAmount, err
 	}
-
 	return Money{}, Money{}, ErrInvalidAmount
 }
 
@@ -162,53 +146,57 @@ func (m Money) Split(n int) ([]Money, error) {
 	if n <= 0 {
 		return nil, ErrInvalidAmount
 	}
-
 	result := make([]Money, n)
 	perPart := m.amount / int64(n)
 	remainder := m.amount % int64(n)
-
 	for i := 0; i < n; i++ {
 		result[i] = Money{amount: perPart, currency: m.currency}
-		if int64(i) < remainder {
-			if m.amount >= 0 {
-				result[i].amount++
-			} else {
-				result[i].amount--
-			}
+	}
+	if remainder > 0 {
+		for i := int64(0); i < remainder; i++ {
+			result[i].amount++
+		}
+	} else if remainder < 0 {
+		for i := int64(0); i < -remainder; i++ {
+			result[i].amount--
 		}
 	}
-
 	return result, nil
 }
 
-// Allocate distributes money according to ratios
+// Allocate distributes money according to ratios while preserving the exact original total.
 func (m Money) Allocate(ratios []int64) ([]Money, error) {
 	if len(ratios) == 0 {
 		return nil, ErrInvalidAmount
 	}
-
 	var total int64
 	for _, r := range ratios {
 		if r < 0 {
 			return nil, ErrInvalidAmount
 		}
+		if overflowAdd(total, r) {
+			return nil, ErrOverflow
+		}
 		total += r
 	}
-
 	if total == 0 {
 		return nil, ErrInvalidAmount
 	}
 
 	result := make([]Money, len(ratios))
 	allocated := int64(0)
-
 	for i, ratio := range ratios {
-		amount := (m.amount * ratio) / total
+		amount, err := mulDivRound(m.amount, ratio, total, TRUNC)
+		if err != nil {
+			return nil, err
+		}
 		result[i] = Money{amount: amount, currency: m.currency}
+		if overflowAdd(allocated, amount) {
+			return nil, ErrOverflow
+		}
 		allocated += amount
 	}
 
-	// Distribute remainder to maintain total
 	remainder := m.amount - allocated
 	for i := 0; remainder != 0 && i < len(result); i++ {
 		if remainder > 0 {
@@ -219,6 +207,5 @@ func (m Money) Allocate(ratios []int64) ([]Money, error) {
 			remainder++
 		}
 	}
-
 	return result, nil
 }

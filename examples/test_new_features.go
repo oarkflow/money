@@ -1,3 +1,5 @@
+//go:build ignore
+
 package main
 
 import (
@@ -35,5 +37,5 @@ func main() {
 	fmt.Printf("Zero(EUR): %s, IsZero: %v\n", zero2, zero2.IsZero())
 
 	// Verify they're different currencies
-fmt.Printf("USD Zero equals EUR Zero: %v\n", zero1.Equals(zero2))
+	fmt.Printf("USD Zero equals EUR Zero: %v\n", zero1.Equals(zero2))
 }

@@ -55,6 +55,9 @@ func (w *Wallet) Sub(m Money) error {
 	if err != nil {
 		return err
 	}
+	if result.IsNegative() {
+		return ErrInsufficientFunds
+	}
 
 	w.balances[m.currency.Code] = result
 	return nil
@@ -100,13 +103,16 @@ func (w *Wallet) TotalIn(currency Currency, rounding RoundingMode) (Money, error
 	total := Money{currency: currency}
 
 	for _, balance := range balances {
-		if balance.currency == currency {
+		if sameCurrency(balance.currency, currency) {
 			result, err := total.Add(balance)
 			if err != nil {
 				return Money{}, err
 			}
 			total = result
-		} else if w.fxStore != nil {
+		} else {
+			if w.fxStore == nil {
+				return Money{}, ErrInvalidFXPath
+			}
 			converted, err := w.fxStore.ConvertFXAt(balance, currency, time.Now(), rounding)
 			if err != nil {
 				return Money{}, err
@@ -153,15 +159,7 @@ func Average(amounts []Money, rounding RoundingMode) (Money, error) {
 		return Money{}, err
 	}
 
-	n := int64(len(amounts))
-	avgAmount := sum.amount / n
-	remainder := sum.amount % n
-
-	if remainder != 0 {
-		avgAmount = applyRounding(avgAmount, remainder, n, rounding)
-	}
-
-	return Money{amount: avgAmount, currency: sum.currency}, nil
+	return sum.DivRound(int64(len(amounts)), rounding)
 }
 
 // Min returns minimum money value

@@ -1,3 +1,5 @@
+//go:build ignore
+
 package main
 
 // Adding extended examples: VAT cascades and FX triangulation edge cases
