@@ -63,18 +63,22 @@ func (c Currency) IsValid() bool {
 }
 
 var (
-	ErrCurrencyMismatch  = errors.New("currency mismatch")
-	ErrDivisionByZero    = errors.New("division by zero")
-	ErrInvalidAmount     = errors.New("invalid amount")
-	ErrOverflow          = errors.New("arithmetic overflow")
-	ErrInvalidCurrency   = errors.New("invalid currency")
-	ErrInvalidFormat     = errors.New("invalid format")
-	ErrTooManyTaxSteps   = errors.New("too many tax steps")
-	ErrInvalidFXPath     = errors.New("invalid fx path")
-	ErrCorruptProto      = errors.New("protobuf payload corrupt")
-	ErrCorruptFlatbuf    = errors.New("flatbuffer payload corrupt")
-	ErrSmallBuffer       = errors.New("buffer too small")
-	ErrInsufficientFunds = errors.New("insufficient funds")
+	ErrCurrencyMismatch    = errors.New("currency mismatch")
+	ErrDivisionByZero      = errors.New("division by zero")
+	ErrInvalidAmount       = errors.New("invalid amount")
+	ErrOverflow            = errors.New("arithmetic overflow")
+	ErrInvalidCurrency     = errors.New("invalid currency")
+	ErrInvalidFormat       = errors.New("invalid format")
+	ErrTooManyTaxSteps     = errors.New("too many tax steps")
+	ErrInvalidFXPath       = errors.New("invalid fx path")
+	ErrCorruptProto        = errors.New("protobuf payload corrupt")
+	ErrCorruptFlatbuf      = errors.New("flatbuffer payload corrupt")
+	ErrSmallBuffer         = errors.New("buffer too small")
+	ErrInsufficientFunds   = errors.New("insufficient funds")
+	ErrDuplicateEntry      = errors.New("duplicate ledger entry")
+	ErrIdempotencyConflict = errors.New("idempotency conflict")
+	ErrAlreadyReversed     = errors.New("ledger entry already reversed")
+	ErrVersionConflict     = errors.New("version conflict")
 )
 
 const (
@@ -150,14 +154,6 @@ func RegisterCurrencyFullStrict(code, symbol, name string, decimals int8) (Curre
 	}
 	registry[c.Code] = c
 	return c, nil
-}
-
-func newCurrency(code string, decimals int8, symbol, name string) Currency {
-	c, err := newCurrencyChecked(code, decimals, symbol, name)
-	if err != nil {
-		panic(err)
-	}
-	return c
 }
 
 func newCurrencyChecked(code string, decimals int8, symbol, name string) (Currency, error) {
@@ -380,10 +376,12 @@ func (m Money) MarshalJSON() ([]byte, error) {
 		Currency string `json:"currency"`
 		Amount   string `json:"amount"`
 		Minor    int64  `json:"minor"`
+		Scale    int8   `json:"scale"`
 	}{
 		Currency: m.currency.Code,
 		Amount:   string(appendAmount(nil, m.amount, m.currency.Decimals)),
 		Minor:    m.amount,
+		Scale:    m.currency.Decimals,
 	})
 }
 
@@ -391,6 +389,8 @@ func (m *Money) UnmarshalJSON(b []byte) error {
 	var aux struct {
 		Currency string `json:"currency"`
 		Amount   string `json:"amount"`
+		Minor    *int64 `json:"minor"`
+		Scale    *int8  `json:"scale"`
 	}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
@@ -399,9 +399,23 @@ func (m *Money) UnmarshalJSON(b []byte) error {
 	if !ok {
 		return ErrInvalidCurrency
 	}
+	if aux.Scale != nil && *aux.Scale != c.Decimals {
+		return ErrInvalidCurrency
+	}
+	if aux.Amount == "" {
+		if aux.Minor == nil {
+			return ErrInvalidFormat
+		}
+		m.currency = c
+		m.amount = *aux.Minor
+		return nil
+	}
 	val, err := parseAmount(aux.Amount, c.Decimals)
 	if err != nil {
 		return err
+	}
+	if aux.Minor != nil && *aux.Minor != val {
+		return ErrInvalidAmount
 	}
 	m.currency = c
 	m.amount = val

@@ -121,21 +121,27 @@ func checkedApplyRounding(q, r, divisor int64, mode RoundingMode) (int64, error)
 		sign = -1
 	}
 
+	cmp := compareTwiceAbs(absR, absD)
 	switch mode {
 	case UP:
-		inc = sign
-	case DOWN, TRUNC:
+		if !negative {
+			inc = 1
+		}
+	case DOWN:
+		if negative {
+			inc = -1
+		}
+	case TRUNC:
 		inc = 0
 	case HALF_UP:
-		if absR > absD/2 || (absD%2 == 0 && absR == absD/2) || (absD%2 == 1 && absR*2 > absD) {
+		if cmp >= 0 {
 			inc = sign
 		}
 	case HALF_DOWN:
-		if absR > absD/2 && !(absD%2 == 0 && absR == absD/2) || (absD%2 == 1 && absR*2 > absD) {
+		if cmp > 0 {
 			inc = sign
 		}
 	case HALF_EVEN:
-		cmp := compareTwiceAbs(absR, absD)
 		if cmp > 0 || (cmp == 0 && q%2 != 0) {
 			inc = sign
 		}
@@ -250,8 +256,14 @@ func applyBigRounding(q, r, d *big.Int, mode RoundingMode) {
 	}
 	switch mode {
 	case UP:
-		inc = sign
-	case DOWN, TRUNC:
+		if !negative {
+			inc = 1
+		}
+	case DOWN:
+		if negative {
+			inc = -1
+		}
+	case TRUNC:
 		inc = 0
 	case HALF_UP:
 		if cmp >= 0 {

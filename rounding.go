@@ -6,12 +6,14 @@ import "math"
 type RoundingMode int8
 
 const (
-	HALF_UP RoundingMode = iota
-	HALF_DOWN
-	HALF_EVEN // Banker's rounding
-	UP        // Ceiling
-	DOWN      // Floor
-	TRUNC     // Truncate
+	HALF_UP   RoundingMode = iota // nearest, ties away from zero
+	HALF_DOWN                     // nearest, ties toward zero
+	HALF_EVEN                     // nearest, ties to even (banker's rounding)
+	UP                            // ceiling: toward +infinity
+	DOWN                          // floor: toward -infinity
+	TRUNC                         // toward zero
+	CEILING   = UP
+	FLOOR     = DOWN
 )
 
 func applyRounding(quotient, remainder, divisor int64, mode RoundingMode) int64 {
